@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft 3D - Física Mejorada</title>
+    <style>
+        body { 
+            margin: 0; 
+            padding: 0; 
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            background: #000;
+        }
+        #container { 
+            position: relative; 
+            width: 100vw; 
+            height: 100vh; 
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 100;
+            max-width: 350px;
+            border: 2px solid #555;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 50;
+        }
+        .crosshair-line {
+            position: absolute;
+            background: white;
+        }
+        .horizontal {
+            width: 20px;
+            height: 2px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .vertical {
+            width: 2px;
+            height: 20px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        #inventory {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            padding: 10px;
+            border-radius: 10px;
+            display: flex;
+            gap: 10px;
+            border: 2px solid #8B4513;
+        }
+        .inventory-slot {
+            width: 40px;
+            height: 40px;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid #8B4513;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .inventory-slot.active {
+            border-color: gold;
+            background: rgba(255,215,0,0.3);
+        }
+        #fps-counter {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-family: monospace;
+        }
+        #time-display {
+            position: absolute;
+            top: 50px;
+            right: 10px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-family: monospace;
+        }
+        #escape-message {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        #health-bar {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            padding: 5px 10px;
+            border-radius: 5px;
+            display: flex;
+            gap: 2px;
+        }
+        .heart {
+            width: 16px;
+            height: 16px;
+            background: #ff4444;
+            clip-path: polygon(50% 0%, 100% 35%, 80% 100%, 50% 70%, 20% 100%, 0% 35%);
+        }
+        .heart.empty {
+            background: #555;
+        }
+        #hunger-bar {
+            position: absolute;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            padding: 5px 10px;
+            border-radius: 5px;
+            display: flex;
+            gap: 2px;
+        }
+        .hunger-unit {
+            width: 12px;
+            height: 12px;
+            background: #ffaa00;
+            border-radius: 1px;
+        }
+        .hunger-unit.empty {
+            background: #555;
+        }
+        #death-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            color: white;
+            z-index: 1000;
+            font-size: 24px;
+        }
+        #damage-effect {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255,0,0,0.3);
+            display: none;
+            pointer-events: none;
+            z-index: 999;
+        }
+        #regen-effect {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,255,0,0.2);
+            display: none;
+            pointer-events: none;
+            z-index: 998;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="info">
+            <h3>🎮 Minecraft - Física Mejorada</h3>
+            <p><strong>WASD:</strong> Movimiento</p>
+            <p><strong>Mouse:</strong> Mirar alrededor</p>
+            <p><strong>Espacio:</strong> Saltar</p>
+            <p><strong>Click Izq:</strong> Destruir bloque</p>
+            <p><strong>Click Der:</strong> Colocar bloque</p>
+            <p><strong>E:</strong> Comer manzana</p>
+            <p><strong>ESC:</strong> Liberar mouse</p>
+        </div>
+        
+        <div id="fps-counter">FPS: 60</div>
+        <div id="time-display">Día ☀️ 00:00</div>
+        <div id="escape-message">Presiona ESC para liberar el mouse</div>
+        
+        <div id="health-bar">
+            <!-- Los corazones se generan con JavaScript -->
+        </div>
+        
+        <div id="hunger-bar">
+            <!-- Las unidades de hambre se generan con JavaScript -->
+        </div>
+        
+        <div id="crosshair">
+            <div class="crosshair-line horizontal"></div>
+            <div class="crosshair-line vertical"></div>
+        </div>
+        
+        <div id="inventory">
+            <div class="inventory-slot active" data-block="grass">🌿</div>
+            <div class="inventory-slot" data-block="dirt">🟫</div>
+            <div class="inventory-slot" data-block="stone">⬜</div>
+            <div class="inventory-slot" data-block="wood">🪵</div>
+            <div class="inventory-slot" data-block="leaves">🍃</div>
+            <div class="inventory-slot" data-block="apple">🍎</div>
+        </div>
+        
+        <div id="death-screen">
+            <h1>💀 ¡Has muerto!</h1>
+            <p id="death-message">Caíste de demasiada altura</p>
+            <p>Presiona R para respawn</p>
+        </div>
+        
+        <div id="damage-effect"></div>
+        <div id="regen-effect"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ========== CONFIGURACIÓN INICIAL ==========
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.getElementById('container').appendChild(renderer.domElement);
+
+        // ========== SISTEMA DE FÍSICA MEJORADO ==========
+        let salud = 20;
+        let hambre = 20;
+        let estaVivo = true;
+        let tiempoHambre = 0;
+        let tiempoDañoHambre = 0;
+        let tiempoRegeneracion = 0;
+        let alturaMaxima = 0;
+
+        function actualizarBarrasVida() {
+            const healthBar = document.getElementById('health-bar');
+            healthBar.innerHTML = '';
+            
+            for (let i = 0; i < 10; i++) {
+                const heart = document.createElement('div');
+                heart.className = i < salud / 2 ? 'heart' : 'heart empty';
+                healthBar.appendChild(heart);
+            }
+        }
+
+        function actualizarBarraHambre() {
+            const hungerBar = document.getElementById('hunger-bar');
+            hungerBar.innerHTML = '';
+            
+            for (let i = 0; i < 10; i++) {
+                const unit = document.createElement('div');
+                unit.className = i < hambre / 2 ? 'hunger-unit' : 'hunger-unit empty';
+                hungerBar.appendChild(unit);
+            }
+        }
+
+        function recibirDaño(cantidad, mensaje) {
+            if (!estaVivo) return;
+            
+            salud = Math.max(0, salud - cantidad);
+            actualizarBarrasVida();
+            
+            const damageEffect = document.getElementById('damage-effect');
+            damageEffect.style.display = 'block';
+            setTimeout(() => {
+                damageEffect.style.display = 'none';
+            }, 300);
+            
+            tiempoRegeneracion = 0;
+            
+            if (salud <= 0) {
+                morir(mensaje);
+            }
+        }
+
+        function regenerarVida(delta) {
+            if (hambre === 20 && salud < 20) {
+                tiempoRegeneracion += delta;
+                
+             
+                
+                if (tiempoRegeneracion >= 4) {
+                    salud = Math.min(20, salud + 2);
+                    actualizarBarrasVida();
+                    tiempoRegeneracion = 0;
+                }
+            } else {
+                tiempoRegeneracion = 0;
+            }
+        }
+
+        function morir(mensaje) {
+            estaVivo = false;
+            document.getElementById('death-message').textContent = mensaje;
+            document.getElementById('death-screen').style.display = 'flex';
+            liberarMouse();
+        }
+
+        function respawn() {
+            salud = 20;
+            hambre = 20;
+            estaVivo = true;
+            player.position.set(0, 25, 0);
+            velocidadY = 0;
+            alturaMaxima = player.position.y;
+            document.getElementById('death-screen').style.display = 'none';
+            actualizarBarrasVida();
+            actualizarBarraHambre();
+        }
+
+        function comerManzana() {
+            if (bloqueSeleccionado === 'apple' && hambre < 20) {
+                hambre = Math.min(20, hambre + 4);
+                actualizarBarraHambre();
+                crearParticulas(player.position.clone(), 0xffaa00);
+            }
+        }
+
+        // ========== GRAVEDAD MEJORADA (MÁS REALISTA) ==========
+        let velocidadY = 0;
+        const GRAVEDAD = -0.028; // Gravedad más suave y natural
+        const FUERZA_SALTO = 0.15; // Salto más potente
+        const VELOCIDAD_CAIDA_MAXIMA = -0.5; // Límite de velocidad de caída
+        let enSuelo = false;
+        let ultimaAlturaSuelo = 0;
+
+        function aplicarGravedad() {
+            if (!estaVivo) return;
+            
+            // Verificar colisión con el suelo ANTES de aplicar gravedad
+            const posPies = player.position.clone();
+            posPies.y -= 1.8; // Personaje de 1.8 bloques (altura humana realista)
+            
+            const colisionSuelo = verificarColision(posPies);
+            
+            if (colisionSuelo && velocidadY <= 0) {
+                // Suavizar el aterrizaje
+              
+                // Calcular daño por caída solo si venía cayendo
+                if (alturaMaxima - player.position.y > 3) {
+                    const alturaCaida = alturaMaxima - player.position.y;
+                    const daño = Math.floor((alturaCaida - 3) * 0.5);
+                    if (daño > 0) {
+                        recibirDaño(daño, `Caíste ${Math.floor(alturaCaida)} bloques`);
+                    }
+                }
+                alturaMaxima = player.position.y;
+            } else {
+                // Aplicar gravedad con límite de velocidad
+                velocidadY = Math.max(VELOCIDAD_CAIDA_MAXIMA, velocidadY + GRAVEDAD);
+                player.position.y += velocidadY;
+                enSuelo = false;
+                
+                // Actualizar altura máxima
+                if (player.position.y > alturaMaxima) {
+                    alturaMaxima = player.position.y;
+                }
+            }
+            
+            // Verificar caída al vacío
+            if (player.position.y < -30) {
+                recibirDaño(20, "Caíste al vacío infinito");
+            }
+        }
+
+        function obtenerAlturaSuelo(x, z) {
+            let alturaMax = -Infinity;
+            for (const bloque of bloques) {
+                if (Math.abs(bloque.position.x - x) < 1 && Math.abs(bloque.position.z - z) < 1) {
+                    if (bloque.position.y > alturaMax) {
+                        alturaMax = bloque.position.y;
+                    }
+                }
+            }
+            return alturaMax !== -Infinity ? alturaMax : 0;
+        }
+
+        function saltar() {
+    if (enSuelo && hambre > 0) {
+        velocidadY = FUERZA_SALTO;
+        enSuelo = false;
+        console.log("🦘 Saltando!");
+    }
+}
+
+        function actualizarHambre(delta) {
+            if (!estaVivo) return;
+            
+            tiempoHambre += delta;
+            if (tiempoHambre >= 25) { // Cada 25 segundos pierde hambre
+                hambre = Math.max(0, hambre - 2);
+                actualizarBarraHambre();
+                tiempoHambre = 0;
+            }
+            
+            if (hambre === 0) {
+                tiempoDañoHambre += delta;
+                if (tiempoDañoHambre >= 8) {
+                    recibirDaño(1, "Te mueres de hambre");
+                    tiempoDañoHambre = 0;
+                }
+            } else {
+                tiempoDañoHambre = 0;
+            }
+        }
+
+        // ========== SISTEMA DÍA/NOCHE ==========
+        let tiempoDiaNoche = 0;
+        const DURACION_CICLO = 600;
+        const luzSolar = new THREE.DirectionalLight(0xffffff, 1);
+        luzSolar.position.set(50, 50, 50);
+        luzSolar.castShadow = true;
+        scene.add(luzSolar);
+
+        const luzLunar = new THREE.DirectionalLight(0x88ccff, 0);
+        luzLunar.position.set(-50, 50, -50);
+        luzLunar.castShadow = true;
+        scene.add(luzLunar);
+
+        function actualizarCicloDiaNoche(delta) {
+            tiempoDiaNoche += delta / DURACION_CICLO;
+            if (tiempoDiaNoche > 1) tiempoDiaNoche = 0;
+            
+            const angulo = tiempoDiaNoche * Math.PI * 2;
+            const alturaSol = Math.sin(angulo);
+            const alturaLuna = Math.sin(angulo + Math.PI);
+            
+            luzSolar.position.x = 50 * Math.cos(angulo);
+            luzSolar.position.y = 50 * alturaSol;
+            luzLunar.position.x = -50 * Math.cos(angulo);
+            luzLunar.position.y = 50 * alturaLuna;
+            
+            const intensidadSol = Math.max(0, alturaSol);
+            const intensidadLuna = Math.max(0, alturaLuna) * 0.3;
+            
+            luzSolar.intensity = intensidadSol;
+            luzLunar.intensity = intensidadLuna;
+            
+            if (intensidadSol > 0) {
+                const brillo = intensidadSol * 0.7 + 0.3;
+                scene.background = new THREE.Color().setHSL(0.6, 0.5, brillo);
+            } else {
+                scene.background = new THREE.Color(0x001122);
+            }
+            
+            actualizarDisplayTiempo();
+        }
+
+        function actualizarDisplayTiempo() {
+            const minutosTotales = tiempoDiaNoche * 20;
+            const horas = Math.floor((minutosTotales + 10) % 20);
+            const minutos = Math.floor((minutosTotales * 60) % 60);
+            
+            const horaFormateada = `${horas.toString().padStart(2, '0')}:${minutos.toString().padStart(2, '0')}`;
+            
+            let icono, texto;
+            if (tiempoDiaNoche < 0.25 || tiempoDiaNoche > 0.75) {
+                icono = '☀️';
+                texto = 'Día';
+            } else if (tiempoDiaNoche < 0.3) {
+                icono = '🌇';
+                texto = 'Atardecer';
+            } else if (tiempoDiaNoche < 0.7) {
+                icono = '🌙';
+                texto = 'Noche';
+            } else {
+                icono = '🌅';
+                texto = 'Amanecer';
+            }
+            
+            document.getElementById('time-display').textContent = `${texto} ${icono} ${horaFormateada}`;
+        }
+
+        // ========== CONTROL DEL MOUSE ==========
+        let mouseCapturado = false;
+
+        function capturarMouse() {
+            if (estaVivo) {
+                renderer.domElement.requestPointerLock();
+                mouseCapturado = true;
+                document.getElementById('escape-message').style.display = 'block';
+            }
+        }
+
+        function liberarMouse() {
+            document.exitPointerLock();
+            mouseCapturado = false;
+            document.getElementById('escape-message').style.display = 'none';
+        }
+
+        // ========== GENERACIÓN DE TERRENO PLANO ==========
+        const bloques = [];
+        const materiales = {
+            grass: new THREE.MeshPhongMaterial({ color: 0x00AA00 }),
+            dirt: new THREE.MeshPhongMaterial({ color: 0x8B4513 }),
+            stone: new THREE.MeshPhongMaterial({ color: 0x808080 }),
+            wood: new THREE.MeshPhongMaterial({ color: 0x8B4513 }),
+            leaves: new THREE.MeshPhongMaterial({ color: 0x228B22, transparent: true, opacity: 0.8 }),
+            apple: new THREE.MeshPhongMaterial({ color: 0xFF4444 })
+        };
+
+function crearSueloDeBloques() {
+    const blockGeometry = new THREE.BoxGeometry(1, 1, 1);
+    
+    for (let x = -20; x <= 20; x++) {
+        for (let z = -20; z <= 20; z++) {
+            // Crear SOLO bloques de pasto en la superficie
+            const block = new THREE.Mesh(blockGeometry, materiales.grass);
+            block.position.set(x, 0.5, z); // Todos a la misma altura
+            block.userData = { tipo: 'bloque', material: 'grass' };
+            block.castShadow = true;
+            block.receiveShadow = true;
+            scene.add(block);
+            bloques.push(block);
+            
+            // Opcional: agregar algunos bloques de tierra debajo para profundidad
+            const dirtBlock = new THREE.Mesh(blockGeometry, materiales.dirt);
+            dirtBlock.position.set(x, -0.5, z);
+            dirtBlock.userData = { tipo: 'bloque', material: 'dirt' };
+            dirtBlock.castShadow = true;
+            dirtBlock.receiveShadow = true;
+            scene.add(dirtBlock);
+            bloques.push(dirtBlock);
+        }
+    }
+}
+        function crearArbol(x, z) {
+            let alturaTerreno = 0.5;
+            for (const bloque of bloques) {
+                if (Math.abs(bloque.position.x - x) < 0.1 && Math.abs(bloque.position.z - z) < 0.1) {
+                    if (bloque.position.y > alturaTerreno) {
+                        alturaTerreno = bloque.position.y;
+                    }
+                }
+            }
+            
+            for (let y = 0; y < 4; y++) {
+                const trunk = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), materiales.wood);
+                trunk.position.set(x, alturaTerreno + y + 1, z);
+                trunk.userData = { tipo: 'bloque', material: 'wood' };
+                trunk.castShadow = true;
+                scene.add(trunk);
+                bloques.push(trunk);
+            }
+            
+            for (let dx = -2; dx <= 2; dx++) {
+                for (let dz = -2; dz <= 2; dz++) {
+                    for (let dy = 3; dy <= 5; dy++) {
+                        if (Math.abs(dx) === 2 && Math.abs(dz) === 2 && dy !== 4) continue;
+                        
+                        const leaf = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), materiales.leaves);
+                        leaf.position.set(x + dx, alturaTerreno + dy + 1, z + dz);
+                        leaf.userData = { tipo: 'bloque', material: 'leaves' };
+                        leaf.castShadow = true;
+                        scene.add(leaf);
+                        bloques.push(leaf);
+                    }
+                }
+            }
+        }
+
+        // ========== COLISIONES MEJORADAS ==========
+        function verificarColision(posicion) {
+            const radioJugador = 0.4;
+            const alturaJugador = 2.0;
+            
+            for (const bloque of bloques) {
+                if (!bloque.userData || bloque.userData.tipo !== 'bloque') continue;
+                
+                const distanciaX = Math.abs(posicion.x - bloque.position.x);
+                const distanciaZ = Math.abs(posicion.z - bloque.position.z);
+                const distanciaY = Math.abs(posicion.y - bloque.position.y);
+                
+                if (distanciaX < radioJugador + 0.5 && 
+                    distanciaZ < radioJugador + 0.5 && 
+                    distanciaY < alturaJugador / 2 + 0.5) {                    return true;
+                }
+            }
+            return false;
+        }
+
+        function verificarColisionMovimiento(nuevaPos) {
+            const puntosVerificacion = [
+                nuevaPos.clone().add(new THREE.Vector3(0, -1.0, 0)),     // Parte media
+                nuevaPos.clone().add(new THREE.Vector3(0, -2.0, 0)),     // Pies
+                nuevaPos.clone().add(new THREE.Vector3(0.3, -1.0, 0.3)),
+                nuevaPos.clone().add(new THREE.Vector3(-0.3, -1.0, 0.3)),
+                nuevaPos.clone().add(new THREE.Vector3(0.3, -1.0, -0.3)),
+                nuevaPos.clone().add(new THREE.Vector3(-0.3, -1.0, -0.3))
+            ];
+            
+            for (const punto of puntosVerificacion) {
+                if (verificarColision(punto)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function verificarColisionParaColocar(posicion) {
+    const radioJugador = 0.6; // Radio más grande para evitar bloques muy cerca
+    
+    for (const bloque of bloques) {
+        if (!bloque.userData || bloque.userData.tipo !== 'bloque') continue;
+        
+        const distanciaX = Math.abs(posicion.x - bloque.position.x);
+        const distanciaZ = Math.abs(posicion.z - bloque.position.z);
+        const distanciaY = Math.abs(posicion.y - bloque.position.y);
+        
+        // Verificar si ya existe un bloque en esa posición
+        if (distanciaX < 0.1 && distanciaZ < 0.1 && distanciaY < 0.1) {
+            return true; // Ya hay un bloque ahí
+        }
+        
+        // Verificar si el nuevo bloque estaría demasiado cerca del jugador
+        const distanciaAlJugador = posicion.distanceTo(player.position);
+        if (distanciaAlJugador < 1.5) {
+            return true; // Demasiado cerca del jugador
+        }
+    }
+    return false;
+}
+
+        // ========== INVENTARIO ==========
+        let bloqueSeleccionado = 'grass';
+        const slots = document.querySelectorAll('.inventory-slot');
+        
+        slots.forEach(slot => {
+            slot.addEventListener('click', () => {
+                slots.forEach(s => s.classList.remove('active'));
+                slot.classList.add('active');
+                bloqueSeleccionado = slot.dataset.block;
+            });
+        });
+
+   function getBloqueMirado() {
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    raycaster.far = 8; // Distancia de detección
+    
+    const intersects = raycaster.intersectObjects(bloques);
+    return intersects.length > 0 ? intersects[0] : null;
+}
+
+        function destruirBloque() {
+            if (!estaVivo) return;
+            
+            const interseccion = getBloqueMirado();
+            if (interseccion && interseccion.object.userData.tipo === 'bloque') {
+                crearParticulas(interseccion.object.position.clone(), 0xffffff);
+                scene.remove(interseccion.object);
+                const index = bloques.indexOf(interseccion.object);
+                if (index > -1) bloques.splice(index, 1);
+            }
+        }
+
+        function colocarBloque() {
+    if (!estaVivo) return;
+    
+    const interseccion = getBloqueMirado();
+    if (interseccion) {
+        const normal = interseccion.face.normal;
+        const nuevaPos = interseccion.object.position.clone().add(normal);
+        
+        // Verificación MUY simple - solo que no esté dentro del jugador
+        const distanciaAlJugador = nuevaPos.distanceTo(player.position);
+        
+        if (distanciaAlJugador > 1.8) { // Distancia mínima reducida
+            const nuevoBloque = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), materiales[bloqueSeleccionado]);
+            nuevoBloque.position.copy(nuevaPos);
+            nuevoBloque.userData = { tipo: 'bloque', material: bloqueSeleccionado };
+            nuevoBloque.castShadow = true;
+            nuevoBloque.receiveShadow = true;
+            scene.add(nuevoBloque);
+            bloques.push(nuevoBloque);
+            console.log("✅ Bloque colocado en:", nuevaPos);
+        } else {
+            console.log("❌ Demasiado cerca del jugador");
+        }
+    } else {
+        console.log("❌ No se encontró bloque para colocar");
+    }
+}
+
+        // ========== PARTÍCULAS ==========
+        function crearParticulas(posicion, color) {
+            const particleCount = 5;
+            for (let i = 0; i < particleCount; i++) {
+                setTimeout(() => {
+                    const particle = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.1, 4, 4),
+                        new THREE.MeshBasicMaterial({ color: color })
+                    );
+                    particle.position.copy(posicion);
+                    particle.userData = { tipo: 'particula', vida: 1.0 };
+                    scene.add(particle);
+                    
+                    const velocidad = new THREE.Vector3(
+                        (Math.random() - 0.5) * 0.2,
+                        Math.random() * 0.1,
+                        (Math.random() - 0.5) * 0.2
+                    );
+                    
+                    function animarParticula() {
+                        particle.position.add(velocidad);
+                        particle.userData.vida -= 0.02;
+                        particle.material.opacity = particle.userData.vida;
+                        
+                        if (particle.userData.vida > 0) {
+                            requestAnimationFrame(animarParticula);
+                        } else {
+                            scene.remove(particle);
+                        }
+                    }
+                    animarParticula();
+                }, i * 50);
+            }
+        }
+
+        // ========== JUGADOR DE TAMAÑO REALISTA (1.8 BLOQUES) ==========
+        const playerGeometry = new THREE.BoxGeometry(0.6, 2.0, 0.6); // Tamaño humano realista
+        const playerMaterial = new THREE.MeshPhongMaterial({ 
+            color: 0x4169E1,
+            transparent: true,
+            opacity: 0.0
+        });
+        const player = new THREE.Mesh(playerGeometry, playerMaterial);
+        player.position.set(0, 25, 0);
+        scene.add(player);
+
+        camera.position.set(0, 0.5, 0);
+        player.add(camera);
+
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.3);
+        scene.add(ambientLight);
+
+        // ========== CONTROLES ==========
+        const keys = {};
+        const moveSpeed = 0.12;
+        let pitch = 0, yaw = 0;
+
+        document.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            keys[key] = true;
+            
+            if (key === ' ') {
+                saltar();
+                e.preventDefault();
+            }
+            
+            if (key === 'e') {
+                comerManzana();
+                e.preventDefault();
+            }
+            
+            if (key === 'r' && !estaVivo) {
+                respawn();
+                e.preventDefault();
+            }
+            
+            if (e.key >= '1' && e.key <= '6') {
+                const index = parseInt(e.key) - 1;
+                if (slots[index]) {
+                    slots.forEach(s => s.classList.remove('active'));
+                    slots[index].classList.add('active');
+                    bloqueSeleccionado = slots[index].dataset.block;
+                }
+            }
+            
+            if (e.key === 'Escape') {
+                liberarMouse();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (mouseCapturado && estaVivo) {
+                yaw -= e.movementX * 0.002;
+                pitch -= e.movementY * 0.002;
+                pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch));
+            }
+        });
+
+        document.addEventListener('click', () => {
+            if (!mouseCapturado && estaVivo) {
+                capturarMouse();
+            }
+        });
+
+        document.addEventListener('mousedown', (e) => {
+            if (mouseCapturado && estaVivo) {
+                if (e.button === 0) destruirBloque();
+                if (e.button === 2) colocarBloque();
+            }
+        });
+
+        document.addEventListener('contextmenu', (e) => e.preventDefault());
+        document.addEventListener('pointerlockchange', () => {
+            mouseCapturado = document.pointerLockElement === renderer.domElement;
+        });
+
+        // ========== INICIALIZACIÓN ==========
+        crearSueloDeBloques();
+        
+        for (let i = 0; i < 6; i++) {
+            crearArbol(Math.random() * 15 - 7, Math.random() * 15 - 7);
+        }
+
+        actualizarBarrasVida();
+        actualizarBarraHambre();
+        alturaMaxima = player.position.y;
+
+        // ========== BUCLE PRINCIPAL ==========
+        let lastTime = 0;
+        let frameCount = 0;
+        let fps = 60;
+
+        function actualizarFPS() {
+            frameCount++;
+            const now = performance.now();
+            if (now - lastTime >= 1000) {
+                fps = frameCount;
+                frameCount = 0;
+                lastTime = now;
+                document.getElementById('fps-counter').textContent = `FPS: ${fps}`;
+            }
+        }
+
+        function animate(currentTime = 0) {
+            requestAnimationFrame(animate);
+            
+            const delta = Math.min(0.1, (currentTime - (lastTime || currentTime)) / 1000);
+            
+            if (estaVivo) {
+                aplicarGravedad();
+                actualizarHambre(delta);
+                regenerarVida(delta);
+                
+                if (mouseCapturado) {
+                    player.rotation.y = yaw;
+                    camera.rotation.x = pitch;
+                    
+                    const moveVector = new THREE.Vector3();
+                    if (keys['w']) moveVector.z = -1;
+                    if (keys['s']) moveVector.z = 1;
+                    if (keys['a']) moveVector.x = -1;
+                    if (keys['d']) moveVector.x = 1;
+                    
+                    if (moveVector.length() > 0) {
+                        const velocidadActual = hambre > 0 ? moveSpeed : moveSpeed * 0.5;
+                        moveVector.normalize().multiplyScalar(velocidadActual);
+                        moveVector.applyEuler(new THREE.Euler(0, yaw, 0));
+                        
+                        const nuevaPos = player.position.clone().add(moveVector);
+                       player.position.copy(nuevaPos);
+                    }
+                }
+            }
+            
+            actualizarCicloDiaNoche(delta);
+            actualizarFPS();
+            
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        setTimeout(() => {
+            document.getElementById('escape-message').style.display = 'block';
+        }, 2000);
+
+        animate();
+    </script>
+</body>
+</html>
